@@ -233,8 +233,28 @@ def make_handler(studio: Studio, token: str):
                 body = json.dumps(body).encode()
             elif isinstance(body, str):
                 body = body.encode()
+            range_header = self.headers.get("Range", "")
+            if content_type == "audio/wav" and range_header.startswith("bytes="):
+                try:
+                    start_s, _, end_s = range_header[6:].partition("-")
+                    start = int(start_s) if start_s else 0
+                    end = int(end_s) if end_s else len(body) - 1
+                    end = min(end, len(body) - 1)
+                    chunk = body[start:end + 1]
+                    self.send_response(206)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{len(body)}")
+                    self.send_header("Content-Length", str(len(chunk)))
+                    self.end_headers()
+                    self.wfile.write(chunk)
+                    return
+                except ValueError:
+                    pass
             self.send_response(code)
             self.send_header("Content-Type", content_type)
+            if content_type == "audio/wav":
+                self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

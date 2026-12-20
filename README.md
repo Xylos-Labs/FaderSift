@@ -9,8 +9,7 @@ stems. It proposes gain changes for review and exports
 before-and-after mixes while preserving the source files.
 
 Public source preview v0.1.0-alpha.1 by Xylos Labs. Human listening
-check on the synthetic demo is still pending; no audio-quality claim
-is made yet. PyPI publication, live mixer control and real-time
+check on the synthetic demo passed on 2026-12-20. PyPI publication, live mixer control and real-time
 audio are separate future steps.
 
 ## What v0.1 proves
@@ -60,6 +59,10 @@ concert readiness.
 ## License
 
 Apache-2.0. The only runtime dependency is NumPy.
+
+## FaderSift Studio Demo
+
+![FaderSift Studio](docs/assets/FaderSift-Studio.gif)
 
 ## Status
 

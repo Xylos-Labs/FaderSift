@@ -1,0 +1,47 @@
+import unittest
+
+from fadersift.osc import MixerLink, MixerSimulator, db_to_fader, decode, encode, fader_address
+
+
+class OscTests(unittest.TestCase):
+    def test_roundtrip(self):
+        address, value = decode(encode("/ch/1/fdr", 0.75))
+        self.assertEqual(address, "/ch/1/fdr")
+        self.assertAlmostEqual(value, 0.75, places=5)
+
+    def test_profiles(self):
+        self.assertEqual(fader_address("wing", 3), "/ch/3/fdr")
+        self.assertEqual(fader_address("x32", 3), "/ch/03/mix/fader")
+
+    def test_db_mapping_bounds(self):
+        self.assertEqual(db_to_fader(-90), 0.0)
+        self.assertEqual(db_to_fader(20), 1.0)
+        self.assertAlmostEqual(db_to_fader(0), 60 / 70, places=5)
+
+    def test_step_limit(self):
+        link = MixerLink()
+        with self.assertRaises(ValueError):
+            link.set_fader_db(1, -20.0, -10.0)
+        record = link.set_fader_db(1, -20.0, -17.0)
+        self.assertTrue(record["dry_run"])
+
+    def test_simulator_receives_write(self):
+        try:
+            simulator = MixerSimulator()
+        except PermissionError:
+            self.skipTest("UDP not permitted in this environment")
+        try:
+            link = MixerLink(host="127.0.0.1", port=simulator.port, dry_run=False)
+            try:
+                link.set_fader_db(2, -20.0, -18.0)
+            except PermissionError:
+                self.skipTest("UDP send not permitted in this environment")
+            message = simulator.poll()
+            self.assertEqual(message[0], "/ch/2/fdr")
+            link.close()
+        finally:
+            simulator.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

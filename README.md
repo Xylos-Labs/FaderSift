@@ -64,7 +64,6 @@ Apache-2.0. The only runtime dependency is NumPy.
 
 ![FaderSift Studio](docs/assets/FaderSift-Studio-UI.gif)
 
-![FaderSift Studio workflow](docs/assets/FaderSift-Studio.gif)
 
 ## Status
 

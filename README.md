@@ -1,5 +1,9 @@
 # FaderSift - offline mixing assistant
 
+[![CI](https://github.com/Xylos-Labs/FaderSift/actions/workflows/ci.yml/badge.svg)](https://github.com/Xylos-Labs/FaderSift/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue.svg)](pyproject.toml)
+
 FaderSift is an offline, rule-based assistant for synchronized WAV
 stems. It proposes gain changes for review and exports
 before-and-after mixes while preserving the source files.
@@ -55,29 +59,21 @@ concert readiness.
 
 ## License
 
-Apache-2.0 for original code, pending dependency review before any
-public release.
+Apache-2.0. The only runtime dependency is NumPy.
 
-## Milestone status
+## Status
 
-Milestone 1 (end-to-end demo) and Milestone 2 (controls, safety and
-reporting) are complete locally: durable approvals with a writer lock
-and atomic state snapshots, step/cumulative/spacing/peak limits,
-emergency disable, undo that never reactivates a consumed proposal,
-source-versus-preview comparison in the report, and benchmark
-validity checks. No public release until Milestone 3 completes with
-reproducible benchmark results.
+Public source preview v0.1.0-alpha.1. Milestones 1-6 are complete:
+core engine, controls and safety, detector suite with a reproducible
+benchmark (held-out: 40/40 fault coverage, unnecessary proposals cut
+from 3.00 to 0.75 per minute), release candidate audit, audible
+before/after export, and the local FaderSift Studio dashboard.
+CI is green on Ubuntu, Windows and macOS with Python 3.10 and 3.12.
 
-Milestone 3 (detector suite and reproducible benchmark) is complete
-locally: loud-bass correction, clipping and noise-floor warnings,
-experimental sustained-tone warning (opt-in per channel, precision
-0.5 on held-out synthetic renders because held notes look identical),
-tempo estimation with silence abstention, mixed-fault handling, and
-smoke/development/held-out benchmark suites (20/120/200 renders).
-Held-out: persistence and single-window rules both covered 40/40
-faults with 3.0 dB mean improvement; persistence cut unnecessary
-intentional-accent edits from 3.0 to 0.75 per minute. Publication
-remains a separate decision after benchmark review.
+Roadmap: v0.2 Studio GUI polish, v0.3 real-time audio monitoring,
+v0.4 digital mixer integration, v0.5 ML mixing assistant, v0.6
+Sinhala and English voice assistant, v0.7 adaptive room acoustics,
+v1.0 validated live sound assistant.
 
 ## Hear the approved mix
 

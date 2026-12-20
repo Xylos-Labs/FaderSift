@@ -40,9 +40,28 @@ def fader_address(profile: str, channel: int) -> str:
     return PROFILES[profile]["fader"].format(ch=channel)
 
 
-def db_to_fader(db: float) -> float:
-    """Map dB (unity 0, range -60..+10) to a 0..1 fader position."""
-    return max(0.0, min(1.0, (db + 60.0) / 70.0))
+def db_to_fader(db: float, profile: str = "x32") -> float:
+    """Encode a dB target the way each mixer expects it.
+
+    WING takes the dB value itself as a float (-144..+10).
+    X32 takes a 0..1 position with a piecewise fader law
+    (0.75 = 0 dB, 0.5 = -10 dB, 1.0 = +10 dB).
+    """
+    import math
+
+    if not math.isfinite(db):
+        raise ValueError("fader dB must be finite")
+    if profile == "wing":
+        return max(-144.0, min(10.0, db))
+    if db >= -10:
+        return min(1.0, (db + 30) / 40)
+    if db >= -30:
+        return (db + 50) / 80
+    if db >= -60:
+        return (db + 70) / 160
+    if db >= -90:
+        return (db + 90) / 480
+    return 0.0
 
 
 class MixerLink:
@@ -61,7 +80,7 @@ class MixerLink:
         if abs(step) > MAX_STEP_DB:
             raise ValueError(f"step {step:.1f} dB exceeds the {MAX_STEP_DB} dB limit")
         address = fader_address(self.profile, channel)
-        packet = encode(address, db_to_fader(target_db))
+        packet = encode(address, db_to_fader(target_db, self.profile))
         record = {"address": address, "channel": channel, "target_db": target_db,
                   "dry_run": self.dry_run}
         if not self.dry_run:

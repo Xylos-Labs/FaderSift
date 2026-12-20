@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased - v0.1.0 candidate (not published)
+## v0.1.0-alpha.1 - public source preview
 
 - Offline rule-based mixing assistant: simulate, analyse, review, reanalyse, report, benchmark.
 - Persistent-evidence balance proposals with bounded 3 dB steps and human approval.

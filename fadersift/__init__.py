@@ -1,3 +1,3 @@
-"""SONORA (working name) - offline mixing assistant prototype."""
+"""FaderSift offline assistant and Studio."""
 
-__version__ = "0.1.0a1"
+__version__ = "0.3.0.dev0"

@@ -1,0 +1,68 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FaderSift Studio • Night Transit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101319;color:#e8edf7;font:13px Arial,sans-serif;--mint:#63f3c1;--line:#343c49}main{width:100%;min-width:1030px;max-width:1900px;margin:auto}header,nav,footer,.flex,.head,.channel,.strip{display:flex;align-items:center;gap:10px}header,nav,footer{padding:0 17px;background:#1b2029;border-bottom:1px solid var(--line)}header{height:52px}nav{height:59px;background:#252b36}footer{height:35px;font-size:11px;color:#a7b4c6}b{font-weight:600}strong{font-size:19px;letter-spacing:-.7px}small,.label{font-size:10px;letter-spacing:1.25px;color:#aab7ca;font-weight:600}button,select{background:#2c3442;border:1px solid #424c5b;color:inherit;border-radius:5px;padding:7px 11px;cursor:pointer;font:600 12px Arial}button:hover{border-color:white}button.on{color:#132620;background:var(--mint);border-color:var(--mint)}button:focus-visible{outline:2px solid #ffce66}i{font-style:normal;color:var(--mint)}.sp{flex:1}.sep{height:26px;border-left:1px solid #414957;margin:0 7px}.badge{font:11px monospace;padding:4px 7px;border:1px solid #455162;border-radius:4px;color:#adbbcd}.time{font:22px monospace;letter-spacing:-1px;background:#151920;padding:7px 15px;border-radius:5px;color:#fff}.grid{display:grid;grid-template-columns:228px 1fr}.head{height:36px;background:#1b2029;padding:0 14px;border-bottom:1px solid var(--line)}.channel{height:51px;border-bottom:1px solid #151920;background:#252b36;padding:0 11px;border-left:4px solid var(--c);cursor:pointer;gap:8px}.channel.sel{background:#394354}.channel button{padding:4px 6px;font-size:10px}.channel span{color:#9daabc;font:11px monospace}.channel b{font-size:12px}.rail{width:76px;height:3px;margin-top:7px;background:#4d5663}.rail div{height:100%;background:var(--c)}.led{width:5px;height:33px;background:#12171d;display:flex;align-items:end}.led div{background:var(--mint);width:100%}canvas{width:100%;display:block}#timeline{height:444px;cursor:crosshair}.lower{display:grid;grid-template-columns:30% 44% 26%;border-top:5px solid #101319;height:240px}.box{background:#1d232d;border-right:4px solid #101319;overflow:hidden}.box:last-child{border:0}.strip{justify-content:space-around;padding:10px 10px 0}.fader{text-align:center;font:11px monospace;color:#aebbc9}.fader input{writing-mode:vertical-lr;direction:rtl;height:119px;width:20px;margin:6px 0;accent-color:var(--c);cursor:pointer}.fader b{display:block;color:var(--c)}#fft{height:192px}.review{padding:16px 18px}.review h2{margin:9px 0;font-size:20px}.review p{line-height:1.5;color:#b5c1d2;margin:9px 0 16px}.review button{padding:9px 13px}svg{display:block}.dot{width:7px;height:7px;border-radius:50%;background:var(--mint)}#play{font-size:16px;width:46px}input{accent-color:var(--mint)}nav input{width:85px}
+</style>
+<main><header><svg width="31" height="30" viewBox="0 0 31 30"><path stroke="#63f3c1" stroke-width="4" stroke-linecap="round" d="M3 12v7 M10 5v20 M17 9v13 M24 3v13"/></svg><strong>FaderSift <i>Studio</i></strong><span class=sep></span><b>Night Transit</b><span class=badge>DEMO</span><div class=sp></div><span class=dot></span><small>LOCAL SESSION</small><span class=sep></span><button id=reset>Reset mix</button></header>
+<nav><button id=stop title="Stop">■</button><button id=play class=on title="Play or pause">▶</button><button id=loop class=on>↻ Loop</button><div class=time id=clock>00:00.00</div><span class=badge>120 BPM</span><span class=badge>4 / 4</span><div class=sep></div><button id=before class=on>B · Before</button><button id=after>A · After</button><div class=sp></div><small>OUTPUT</small><input aria-label="Monitor volume" id=volume type=range min=0 max=100 value=45><button id=save>Export WAV ↓</button></nav>
+<div class=grid><div><div class=head><small>TRACKS　 /　08</small><div class=sp></div><small>M　 S</small></div><div id=tracks></div></div><canvas id=timeline aria-label="16 second arrangement. Click to seek."></canvas></div>
+<div class=lower><div class=box><div class=head><small>01　 MIXER</small><div class=sp></div><small>GAIN · dB</small></div><div class=strip id=strips></div></div>
+<div class=box><div class=head><small>02　 OUTPUT SPECTRUM</small><div class=sp></div><small id=peak>PEAK　—</small></div><canvas id=fft></canvas></div>
+<div class=box><div class=head><small>03　 MIX REVIEW</small><div class=sp></div><i id=status>Pending</i></div><div class=review><div class=flex><span class=dot></span><small>05　 LEAD SYNTH</small><div class=sp></div><span class=badge>04–12 s</span></div><h2>Lift the lead <i>+3.0 dB</i></h2><p id=reason>Demo suggestion for the quieter middle phrase. Apply to compare with the original.</p><div class=flex><button id=approve class=on>Apply +3 dB</button><button id=undo>Undo</button></div></div></div></div>
+<footer><small>ARRANGE</small>　8 bars　·　16 sec<div class=sp></div>Space　Play / Pause　　 B / A　Compare　　 ← / →　Seek<div class=sp></div>32 kHz　·　Mono　·　Synthetic demo</footer></main>
+<script>
+const $=id=>document.getElementById(id),names=['Kick','Snare','Hi-hats','Deep bass','Lead synth','Glass keys','Air pad','Pulse'],colors=['#35d3c5','#56b6f4','#b499fb','#ff836c','#ffc450','#9cdb67','#54dba4','#f88ab7'],R=32000,N=16*R,PI=Math.PI*2;
+let seed=832;function noise(){seed=seed*16807%2147483647;return seed/1073741824-1}
+let data=names.map(()=>new Float32Array(N)),clips=[[[0,8],[8,16]],[[2,8],[8,16]],[[0,4],[4,8],[8,12],[12,16]],[[0,6],[6,12],[12,16]],[[2,4],[4,8],[8,12],[12,16]],[[0,4],[6,10],[10,14]],[[2,8],[8,16]],[[0,2],[4,8],[10,16]]];
+for(let j=0;j<8;j++)for(let [a,b] of clips[j])for(let i=a*R;i<b*R;i++){
+let t=i/R,u=t%.5,v=t%.25,w=t%2,q=t%1,r=[55,43.654,65.406,48.999][Math.floor(t/2)%4],s=x=>Math.sin(PI*x),env=(x,d)=>Math.min(1,x*180,(d-x)*90),note=[1,1.5,2,2.378,2,1.5,1.335,1.5][Math.floor(t*4)%8],f=r*note;
+data[j][i]=[
+.23*s(49*u+1.7*(1-Math.exp(-48*u)))*Math.exp(-13*u),
+q>.5?.084*(noise()+.55*s(186*q))*Math.exp(-18*(q-.5)):0,
+.047*noise()*Math.exp(-v*54)*(u<.25?.5:1),
+.115*(s(r*u)+.25*s(2*r*u))*env(u,.5)*Math.exp(-3*u),
+.079*(s(4*f*u)+.27*s(8*f*u))*env(u,.5)*env(v,.25)*Math.exp(-4*u)*(t>=4&&t<12?.50:1),
+.041*(s(4*r*q)+s(6*r*q)+s(9*r*q))*env(q,1)*Math.exp(-4*q),
+.032*(s(2*r*w)+s(3*r*w)+s(4.01*r*w))*Math.sin(Math.PI*w/2),
+.046*s(f*8*v)*env(v,.25)*Math.exp(-18*v)][j]*Math.min(1,(b-t)*80,(t-a)*80)}
+let mute=names.map(()=>false),solo=mute.slice(),db=names.map(()=>0),applied=false,after=false,loop=true,selected=4,ctx,out,an,sources=[],gains=[],running=false,pos=0,base=0;
+const active=j=>!mute[j]&&(!solo.includes(true)||solo[j]),gain=j=>active(j)?10**(db[j]/20):0;
+function setup(){if(ctx)return;ctx=new AudioContext();an=ctx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=.7;out=ctx.createGain();out.gain.value=+$('volume').value/100;an.connect(out).connect(ctx.destination)}
+function at(){return running?(ctx.currentTime-base)%16:pos}
+function halt(){pos=at();running=false;sources.forEach(x=>x.stop());sources=[];gains=[];$('play').textContent='▶'}
+function start(){setup();ctx.resume();if(pos>=16)pos=0;base=ctx.currentTime-pos;running=true;$('play').textContent='Ⅱ';
+data.forEach((d,j)=>{let src=ctx.createBufferSource(),buf=ctx.createBuffer(1,N,R);buf.copyToChannel(d,0);src.buffer=buf;src.loop=loop;let g=ctx.createGain();g.gain.value=gain(j);src.connect(g).connect(an);src.start(base+pos,pos);sources.push(src);gains.push(g)});update()}
+function seek(x){let p=running;halt();pos=Math.min(15.999,Math.max(0,x));if(p)start()}
+function update(){for(let j=0;j<8;j++){let el=$('c'+j);el.classList.toggle('sel',j===selected);$('m'+j).classList.toggle('on',mute[j]);$('s'+j).classList.toggle('on',solo[j]);$('g'+j).textContent=db[j].toFixed(1);$('f'+j).value=db[j];$('r'+j).style.width=(db[j]+24)/30*100+'%';el.style.opacity=active(j)?1:.55}
+$('before').classList.toggle('on',!after);$('after').classList.toggle('on',after);$('status').textContent=applied?'Applied':'Pending';$('reason').textContent=applied?'Correction applied to bars 3–6. Switch Before / After to compare the lead.':'Demo suggestion for the quieter middle phrase. Apply to compare with the original.';
+if(ctx)gains.forEach((g,j)=>g.gain.setTargetAtTime(gain(j),ctx.currentTime,.006));draw()}
+names.forEach((n,j)=>{$('tracks').insertAdjacentHTML('beforeend',`<div class=channel id=c${j} style="--c:${colors[j]}"><span>0${j+1}</span><div style="flex:1"><b>${n}</b><div class=rail><div id=r${j}></div></div></div><button id=m${j} aria-label="Mute ${n}">M</button><button id=s${j} aria-label="Solo ${n}">S</button><div class=led><div id=l${j}></div></div></div>`);
+$('strips').insertAdjacentHTML('beforeend',`<div class=fader style="--c:${colors[j]}"><b>0${j+1}</b><input id=f${j} aria-label="${n} gain" type=range min=-24 max=6 step=.5 value=0><div id=g${j}></div></div>`);$('c'+j).onclick=()=>{selected=j;update()};$('m'+j).onclick=()=>mute[j]=!mute[j];$('s'+j).onclick=()=>solo[j]=!solo[j];$('f'+j).oninput=e=>{db[j]=+e.target.value;update()}})
+function boost(t){return applied&&after?1+.41253754*Math.max(0,Math.min(1,(t-4)*100,(12-t)*100)):1}
+function draw(){let c=$('timeline'),W=c.width=c.clientWidth,H=c.height=444,x=c.getContext('2d'),k=W/16;
+x.fillStyle='#202632';x.fillRect(0,0,W,H);x.font='11px Arial';
+for(let i=0;i<32;i++){x.fillStyle=i%4?'#303743':'#444e5b';x.fillRect(i*k/2,26,1,H);if(i%4===0){x.fillStyle='#bfc9da';x.fillText((i/4+1)+'   ·   '+i/2+'s',i*k/2+7,20)}}
+x.fillStyle='#ffffff0b';x.fillRect(4*k,27,8*k,H);
+clips.forEach((row,j)=>{let y=36+j*51;x.fillStyle='#10151c';x.fillRect(0,y,W,1);for(let [a,b] of row){x.fillStyle=colors[j];x.globalAlpha=active(j)?.94:.27;x.beginPath();x.roundRect(a*k+1,y+2,(b-a)*k-2,47,4);x.fill();x.fillStyle='#18222d';x.font='bold 10px Arial';x.fillText(names[j]+(j===4&&a>=4&&b<=12&&applied?'  +3 dB':'  /  0'+(1+row.findIndex(p=>p[0]===a))),a*k+7,y+14);
+for(let z=Math.ceil(a*k)+3;z<b*k-2;z++){let h=0;for(let n=Math.floor(z/k*R);n<(z+1)/k*R;n+=4)h=Math.max(h,Math.abs(data[j][n]));h=Math.min(15,h*[62,115,250,100,146,123,154,300][j]*(j==4?boost(z/k):1));x.fillRect(z,y+31-h,1,Math.max(.6,h*2))}x.globalAlpha=1}})
+x.fillStyle='white';x.fillRect(at()*k,24,2,420);x.beginPath();x.moveTo(at()*k-6,24);x.lineTo(at()*k+7,24);x.lineTo(at()*k+1,34);x.fill()}
+let bins=new Float32Array(2048),last=0;
+function tick(ms){requestAnimationFrame(tick);if(ms-last<40)return;last=ms;if(running&&!loop&&ctx.currentTime-base>=16){halt();pos=0}
+let t=at();$('clock').textContent='00:'+t.toFixed(2).padStart(5,'0');
+if(running)gains[4].gain.setTargetAtTime(gain(4)*boost(t),ctx.currentTime,.008);
+for(let j=0;j<8;j++){let p=0;if(running)for(let i=Math.floor(t*R);i<Math.min(N,t*R+1200);i+=4)p=Math.max(p,Math.abs(data[j][i]));$('l'+j).style.height=Math.min(100,p*gain(j)*680)+'%'}
+draw();let c=$('fft'),W=c.width=c.clientWidth,H=c.height=192,x=c.getContext('2d');x.fillStyle='#151b23';x.fillRect(0,0,W,H);x.font='10px monospace';let xx=f=>36+Math.log(f/30)/Math.log(16000/30)*(W-55);
+for(let f of [40,100,250,500,1000,2000,5000,10000]){x.fillStyle='#303846';x.fillRect(xx(f),8,1,153);x.fillStyle='#97a8bb';x.fillText(f>=1000?f/1000+'k':f,xx(f)-7,181)}
+for(let y=0;y<=4;y++){x.fillStyle='#303846';x.fillRect(34,12+y*37,W-46,1);x.fillStyle='#97a8bb';x.fillText(-20*y,6,16+y*37)}
+if(!running){x.fillStyle='#a1b2c5';x.fillText('PRESS PLAY TO ANALYSE',W/2-65,98);$('peak').textContent='IDLE';return}
+an.getFloatFrequencyData(bins);let grad=x.createLinearGradient(0,0,0,165);grad.addColorStop(0,'#63f3c1bb');grad.addColorStop(1,'#39abef11');x.beginPath();let peak=-100;
+for(let i=0;i<W-52;i+=3){let f=30*Math.pow(16000/30,i/(W-55)),bin=Math.round(f*4096/ctx.sampleRate),v=Math.max(-80,bins[bin]||-80);peak=Math.max(v,peak);x.lineTo(i+36,12-v*1.85)}
+x.strokeStyle='#63f3c1';x.lineWidth=1.6;x.stroke();x.lineTo(W-16,161);x.lineTo(36,161);x.fillStyle=grad;x.fill();$('peak').textContent='FFT MAX '+peak.toFixed(1)+' dB'}
+$('play').onclick=()=>running?halt():start();$('stop').onclick=()=>{halt();pos=0};$('loop').onclick=()=>{loop=!loop;$('loop').classList.toggle('on',loop);sources.forEach(s=>s.loop=loop);if(running)base=ctx.currentTime-at()};
+$('timeline').onclick=e=>seek(e.offsetX/e.target.clientWidth*16);
+$('volume').oninput=e=>{if(out)out.gain.value=e.target.value/100};
+$('approve').onclick=()=>{applied=after=true;update()};$('undo').onclick=()=>{applied=after=false;update()};$('before').onclick=()=>{after=false;update()};$('after').onclick=()=>{after=true;update()};
+$('reset').onclick=()=>{db.fill(0);mute.fill(false);solo.fill(false);after=applied=false;update()};
+onkeydown=e=>{if(e.target.matches('input,select')||e.ctrlKey||e.metaKey)return;let id={' ':'play',a:'after',b:'before',u:'undo'}[e.key.toLowerCase()];if(id){e.preventDefault();$(id).click()}if(e.key.startsWith('Arrow'))seek(at()+(e.key==='ArrowRight'?1:-1))};
+$('save').onclick=()=>{let a=new ArrayBuffer(44+2*N),v=new DataView(a),str=(i,s)=>[...s].forEach((l,j)=>v.setUint8(i+j,l.charCodeAt(0))),w=(i,n)=>v.setUint32(i,n,true);str(0,'RIFF');w(4,36+2*N);str(8,'WAVEfmt ');w(16,16);w(20,65537);w(24,R);w(28,R*2);w(32,1048578);str(36,'data');w(40,N*2);let gs=names.map((_,j)=>gain(j));for(let i=0;i<N;i++){let m=0;for(let j=0;j<8;j++)m+=data[j][i]*gs[j]*(j===4?boost(i/R):1);if(Math.abs(m)>.89125)return alert('Mix above −1 dBFS. Lower the track gains.');v.setInt16(44+i*2,Math.round(m*32767),true)}let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a],{type:'audio/wav'}));link.download='Night-Transit.wav';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)};
+update();requestAnimationFrame(tick)
+</script></html>

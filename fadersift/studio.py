@@ -51,6 +51,17 @@ canvas{width:100%;height:140px;background:#0d1117;border-radius:6px}
 <canvas id="wave" width="900" height="140"></canvas>
 <h2>Spectrum</h2><canvas id="spectrum" width="900" height="100"></canvas>
 <h2>Channels</h2><div id="strips"></div></section>
+<section class="card"><h2>Live Monitor (read-only, no recording)</h2>
+<p><button id="live-synthetic" type="button">Start synthetic demo</button>
+<button id="live-mic" type="button">Start microphone</button>
+<button id="live-stop" type="button">Stop</button>
+<select id="live-device" aria-label="Audio input device"></select>
+<button id="live-reset" type="button">Reset peak hold</button></p>
+<p id="live-status" role="status">Stopped. Microphone permission is only requested when you press Start microphone.</p>
+<p>RMS <span id="live-rms">-</span> dBFS - Peak <span id="live-peak">-</span> dBFS -
+Peak hold <span id="live-hold">-</span> dBFS - <span id="live-clip">no clipping</span></p>
+<div class="meter"><div id="live-meter" style="width:0%"></div></div>
+<canvas id="live-spectrum" width="900" height="100"></canvas></section>
 <aside class="card"><h2>Recommendations</h2><div id="proposals"></div>
 <p><button id="undo" type="button">Undo</button>
 <button id="export" type="button">Export approved mix</button></p>
@@ -123,6 +134,75 @@ document.addEventListener('keydown', e => {
   if (e.key === 'a') swap('/audio/after.wav', 'After');
   if (e.key === 'u') act('/api/undo');
 });
+let liveCtx = null, liveStream = null, liveNodes = [], liveHold = -Infinity, liveTimer = null;
+function liveStop(message) {
+  liveNodes.forEach(n => { try { n.disconnect(); } catch (e) {} });
+  liveNodes = [];
+  if (liveStream) liveStream.getTracks().forEach(t => t.stop());
+  liveStream = null;
+  if (liveCtx) liveCtx.close();
+  liveCtx = null;
+  clearInterval(liveTimer);
+  document.getElementById('live-status').textContent = message || 'Stopped.';
+  document.getElementById('live-meter').style.width = '0%';
+}
+function liveAnalyse(source, label) {
+  const analyser = liveCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  const mute = liveCtx.createGain(); mute.gain.value = 0;
+  source.connect(analyser); analyser.connect(mute); mute.connect(liveCtx.destination);
+  liveNodes.push(source, analyser, mute);
+  const data = new Float32Array(analyser.fftSize);
+  const freq = new Uint8Array(analyser.frequencyBinCount);
+  document.getElementById('live-status').textContent = 'Monitoring: ' + label + ' (read-only, nothing recorded or sent)';
+  liveTimer = setInterval(() => {
+    analyser.getFloatTimeDomainData(data);
+    let sum = 0, peak = 0, rails = 0;
+    data.forEach(v => { sum += v * v; peak = Math.max(peak, Math.abs(v)); if (Math.abs(v) >= 0.999) rails++; });
+    const rms = Math.sqrt(sum / data.length);
+    const rmsDb = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
+    const peakDb = peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+    liveHold = Math.max(liveHold, peakDb);
+    document.getElementById('live-rms').textContent = isFinite(rmsDb) ? rmsDb.toFixed(1) : '-inf';
+    document.getElementById('live-peak').textContent = isFinite(peakDb) ? peakDb.toFixed(1) : '-inf';
+    document.getElementById('live-hold').textContent = isFinite(liveHold) ? liveHold.toFixed(1) : '-inf';
+    document.getElementById('live-clip').textContent = rails > 2 ? 'CLIPPING (' + rails + ' rail samples)' : 'no clipping';
+    document.getElementById('live-meter').style.width = Math.max(0, Math.min(100, (rmsDb + 60) / 60 * 100)) + '%';
+    analyser.getByteFrequencyData(freq);
+    const canvas = document.getElementById('live-spectrum'), ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 900, 100); ctx.fillStyle = '#3fb950';
+    for (let i = 0; i < 64; i++) {
+      const v = freq[Math.floor(Math.pow(i / 64, 2) * freq.length)] / 255;
+      ctx.fillRect(i * 900 / 64, 100 - v * 100, 900 / 64 - 2, v * 100);
+    }
+  }, 100);
+}
+document.getElementById('live-synthetic').onclick = () => {
+  liveStop();
+  liveCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = liveCtx.createOscillator(); osc.frequency.value = 220;
+  const gain = liveCtx.createGain(); gain.gain.value = 0.1;
+  osc.connect(gain); osc.start();
+  liveAnalyse(gain, 'synthetic demo (220 Hz, silent sink)');
+};
+document.getElementById('live-mic').onclick = async () => {
+  liveStop();
+  try {
+    const deviceId = document.getElementById('live-device').value;
+    liveStream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? {deviceId: {exact: deviceId}} : true});
+    liveCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const track = liveStream.getAudioTracks()[0];
+    track.addEventListener('ended', () => liveStop('Input disconnected. Press Start microphone to recover.'));
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    document.getElementById('live-device').innerHTML = devices.filter(d => d.kind === 'audioinput')
+      .map(d => `<option value="${d.deviceId}">${d.label || 'Microphone'}</option>`).join('');
+    liveAnalyse(liveCtx.createMediaStreamSource(liveStream), track.label || 'microphone');
+  } catch (e) {
+    document.getElementById('live-status').textContent = 'Microphone unavailable: ' + e.message;
+  }
+};
+document.getElementById('live-stop').onclick = () => liveStop();
+document.getElementById('live-reset').onclick = () => { liveHold = -Infinity; };
 (async () => { state = await api('/api/state'); render(); swap('/audio/before.wav', 'Before'); })();
 </script></body></html>
 """

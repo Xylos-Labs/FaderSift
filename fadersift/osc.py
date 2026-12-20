@@ -20,6 +20,25 @@ def encode(address: str, value: float) -> bytes:
     return _pad(address.encode() + b"\x00") + _pad(b",f\x00") + struct.pack(">f", value)
 
 
+def encode_query(address: str) -> bytes:
+    return _pad(address.encode() + b"\x00") + _pad(b",\x00")
+
+
+def fader_to_db(value: float, profile: str = "x32") -> float:
+    """Inverse of db_to_fader, for readback values."""
+    if profile == "wing":
+        return value
+    if value >= 0.5:
+        return value * 40 - 30
+    if value >= 0.25:
+        return value * 80 - 50
+    if value >= 0.0625:
+        return value * 160 - 70
+    if value > 0:
+        return value * 480 - 90
+    return float("-inf")
+
+
 def decode(packet: bytes):
     end = packet.index(b"\x00")
     address = packet[:end].decode()
@@ -88,6 +107,26 @@ class MixerLink:
         self.sent.append(record)
         return record
 
+    def read_fader_db(self, channel: int, timeout: float = 1.0) -> float:
+        """Query the mixer for the current fader level in dB."""
+        if self.dry_run:
+            raise ValueError("readback needs a real connection (dry_run=False)")
+        address = fader_address(self.profile, channel)
+        self._socket.settimeout(timeout)
+        self._socket.sendto(encode_query(address), (self.host, self.port))
+        packet, _ = self._socket.recvfrom(4096)
+        reply_address, value = decode(packet)
+        if reply_address != address:
+            raise ValueError(f"unexpected readback address: {reply_address}")
+        return fader_to_db(value, self.profile)
+
+    def set_fader_checked(self, channel: int, target_db: float) -> dict:
+        """Read current level from the mixer, then apply a bounded step."""
+        current_db = self.read_fader_db(channel)
+        record = self.set_fader_db(channel, current_db, target_db)
+        record["readback_db"] = current_db
+        return record
+
     def close(self):
         if self._socket:
             self._socket.close()
@@ -102,14 +141,23 @@ class MixerSimulator:
         self.socket.settimeout(2.0)
         self.port = self.socket.getsockname()[1]
         self.received = []
+        self.state = {}
 
     def poll(self):
         try:
-            packet, _ = self.socket.recvfrom(4096)
+            packet, sender = self.socket.recvfrom(4096)
         except socket.timeout:
             return None
-        message = decode(packet)
+        try:
+            message = decode(packet)
+        except Exception:
+            end = packet.index(b"\x00")
+            address = packet[:end].decode()
+            value = self.state.get(address, 0.75)
+            self.socket.sendto(encode(address, value), sender)
+            return (address, value)
         self.received.append(message)
+        self.state[message[0]] = message[1]
         return message
 
     def close(self):

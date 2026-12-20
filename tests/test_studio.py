@@ -38,6 +38,7 @@ class StudioTest(unittest.TestCase):
                     self.assertEqual(r.headers.get_content_type(), "audio/wav")
             finally:
                 server.shutdown()
+                server.server_close()
 
 
 if __name__ == "__main__":

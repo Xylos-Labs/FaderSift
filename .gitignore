@@ -1,0 +1,12 @@
+demo/
+runs/
+previews/
+evidence/
+studio-data/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+*.wav

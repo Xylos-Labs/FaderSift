@@ -1,6 +1,6 @@
 import unittest
 
-from fadersift.osc import MixerLink, MixerSimulator, db_to_fader, decode, encode, fader_address
+from fadersift.osc import MixerLink, MixerSimulator, db_to_fader, decode, encode, fader_address, fader_to_db
 
 
 class OscTests(unittest.TestCase):
@@ -29,6 +29,15 @@ class OscTests(unittest.TestCase):
             link.set_fader_db(1, -20.0, -10.0)
         record = link.set_fader_db(1, -20.0, -17.0)
         self.assertTrue(record["dry_run"])
+
+    def test_fader_roundtrip(self):
+        for profile in ("wing", "x32"):
+            for db in (10, 0, -10, -30, -60):
+                self.assertAlmostEqual(fader_to_db(db_to_fader(db, profile), profile), db, places=4)
+
+    def test_readback_requires_connection(self):
+        with self.assertRaises(ValueError):
+            MixerLink().read_fader_db(1)
 
     def test_simulator_receives_write(self):
         try:

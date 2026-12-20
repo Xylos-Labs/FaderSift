@@ -1,8 +1,13 @@
-# FaderSift (working name) - offline mixing assistant
+# FaderSift - offline mixing assistant
 
-An open-source prototype by Xylos Labs. FaderSift is a working name only;
-a public name is still being checked, because similar audio projects
-already use it. Nothing here is published or released yet.
+FaderSift is an offline, rule-based assistant for synchronized WAV
+stems. It proposes gain changes for review and exports
+before-and-after mixes while preserving the source files.
+
+Public source preview v0.1.0-alpha.1 by Xylos Labs. Human listening
+check on the synthetic demo is still pending; no audio-quality claim
+is made yet. PyPI publication, live mixer control and real-time
+audio are separate future steps.
 
 ## What v0.1 proves
 

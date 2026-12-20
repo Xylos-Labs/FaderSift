@@ -43,8 +43,14 @@ canvas{width:100%;height:140px;background:#0d1117;border-radius:6px}
 <button id="before" type="button">Before</button><button id="after" type="button">After</button>
 <span id="source"></span><span id="pos">0.00s</span>
 <button id="disable" type="button">Disable approvals</button></header>
-<main><section class="card"><h2>Waveform (edited interval highlighted)</h2>
-<canvas id="wave" width="900" height="140"></canvas><h2>Channels</h2><div id="strips"></div></section>
+<main><section class="card"><h2>Import stems (drag and drop WAV files here)</h2>
+<div id="drop" style="border:2px dashed #30363d;border-radius:8px;padding:1rem;text-align:center">Drop synchronized mono WAV stems, then confirm they share a start.
+<p><label><input type="checkbox" id="align"> Stems are aligned</label>
+<button id="import" type="button">Import and analyse</button></p></div>
+<h2>Waveform (edited interval highlighted)</h2>
+<canvas id="wave" width="900" height="140"></canvas>
+<h2>Spectrum</h2><canvas id="spectrum" width="900" height="100"></canvas>
+<h2>Channels</h2><div id="strips"></div></section>
 <aside class="card"><h2>Recommendations</h2><div id="proposals"></div>
 <p><button id="undo" type="button">Undo</button>
 <button id="export" type="button">Export approved mix</button></p>
@@ -92,10 +98,50 @@ function render() {
   ctx.strokeStyle = '#3fb950'; ctx.beginPath();
   state.waveform.forEach((v,i) => { const x = i/state.waveform.length*900; ctx.moveTo(x, 70-v*65); ctx.lineTo(x, 70+v*65); });
   ctx.stroke();
+  const spec = document.getElementById('spectrum'), sctx = spec.getContext('2d');
+  sctx.clearRect(0,0,900,100); sctx.fillStyle = '#58a6ff';
+  state.spectrum.forEach((v,i) => { const h = Math.max(0, (v + 90) / 90 * 100); sctx.fillRect(i * 900 / state.spectrum.length, 100 - h, 900 / state.spectrum.length - 2, h); });
 }
+let dropped = [];
+const drop = document.getElementById('drop');
+drop.addEventListener('dragover', e => e.preventDefault());
+drop.addEventListener('drop', e => { e.preventDefault(); dropped = [...e.dataTransfer.files]; drop.firstChild.textContent = dropped.map(f => f.name).join(', '); });
+document.getElementById('import').onclick = async () => {
+  if (!document.getElementById('align').checked) { document.getElementById('message').textContent = 'Confirm alignment first.'; return; }
+  const files = [];
+  for (const f of dropped) {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    let binary = ''; buf.forEach(b => binary += String.fromCharCode(b));
+    files.push({name: f.name, data_b64: btoa(binary)});
+  }
+  try { state = await api('/api/import', {files}); render(); swap('/audio/before.wav', 'Before'); }
+  catch (e) { document.getElementById('message').textContent = e.message; }
+};
+document.addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+  if (e.key === 'b') swap('/audio/before.wav', 'Before');
+  if (e.key === 'a') swap('/audio/after.wav', 'After');
+  if (e.key === 'u') act('/api/undo');
+});
 (async () => { state = await api('/api/state'); render(); swap('/audio/before.wav', 'Before'); })();
 </script></body></html>
 """
+
+
+def _spectrum(samples) -> list:
+    segment = samples[:48000] if samples.size >= 48000 else samples
+    if segment.size == 0:
+        return []
+    spectrum = np.abs(np.fft.rfft(segment * np.hanning(segment.size)))
+    bands = 48
+    edges = np.logspace(np.log10(20), np.log10(16000), bands + 1)
+    freqs = np.fft.rfftfreq(segment.size, 1 / 48000)
+    values = []
+    for low, high in zip(edges[:-1], edges[1:]):
+        mask = (freqs >= low) & (freqs < high)
+        peak = float(np.max(spectrum[mask])) if mask.any() else 0.0
+        values.append(round(20 * float(np.log10(peak / segment.size + 1e-12)), 1))
+    return values
 
 
 class Studio:
@@ -139,6 +185,7 @@ class Studio:
                 for p in state["proposals"]
             ],
             "waveform": waveform,
+            "spectrum": _spectrum(mixed),
         }
 
     def audio_bytes(self, which: str) -> bytes:
@@ -146,6 +193,29 @@ class Studio:
             out = Path(tmp) / "export"
             export_run(self.run_dir, out)
             return (out / f"{which}.wav").read_bytes()
+
+    def import_stems(self, files: list) -> dict:
+        import base64
+
+        from .manifest import init_manifest
+
+        stems = self.work_dir / "imported-stems"
+        stems.mkdir(parents=True, exist_ok=True)
+        for entry in files:
+            name = Path(entry["name"]).name
+            if not name.lower().endswith(".wav"):
+                raise StateError(f"only WAV stems are supported: {name}")
+            (stems / name).write_bytes(base64.b64decode(entry["data_b64"]))
+        manifest_path = self.work_dir / "imported-session.json"
+        if manifest_path.exists():
+            manifest_path.unlink()
+        manifest = init_manifest(stems, manifest_path)
+        manifest["alignment_confirmed"] = True
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        self.run_dir = self.work_dir / "imported-run"
+        analyse(stems, manifest_path, self.run_dir)
+        render_report(self.run_dir)
+        return self.state_json()
 
     def export(self) -> dict:
         self.export_count += 1
@@ -202,6 +272,8 @@ def make_handler(studio: Studio, token: str):
                     undo(studio.run_dir)
                 elif parsed.path == "/api/disable":
                     set_disabled(studio.run_dir, bool(body.get("disabled")))
+                elif parsed.path == "/api/import":
+                    return self._send(200, studio.import_stems(body.get("files", [])))
                 elif parsed.path == "/api/export":
                     return self._send(200, studio.export())
                 else:

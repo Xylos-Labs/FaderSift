@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fadersift"
+version = "0.1.0.dev0"
+description = "Offline mixing assistant prototype (working name, not yet published)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["numpy"]
+
+[project.scripts]
+fadersift = "fadersift.cli:main"
+
+[tool.setuptools]
+packages = ["fadersift"]

@@ -68,6 +68,7 @@ function render(){
  for(let p of state.proposals){
   let card=el('div',$('proposals'),'');el('b',card,p.channel+' · '+p.start_s+'–'+p.end_s+' s　');el('i',card,(p.proposed_delta_db>0?'+':'')+p.proposed_delta_db+' dB · '+p.status);el('p',card,p.reason);
   if(p.status==='pending'&&!state.disabled)for(let action of ['approve','reject'])el('button',card,action==='approve'?'Approve':'Reject',action==='approve'?'on':'').onclick=()=>sync(action,{id:p.id})
+  if(p.status==='approved')el('button',card,'Mixer preview (dry-run)').onclick=async()=>{try{let r=await api('/api/mixer-preview',{id:p.id,profile:'wing'});message('Dry-run OSC '+r.address+' target '+r.target_db+' dB - nothing sent')}catch(e){message(e.message)}}
  }
  for(let w of state.warnings||[])el('p',$('proposals'),w.reason||w.class);
  $('disable').textContent=state.disabled?'Enable approvals':'Disable approvals';levels();draw()

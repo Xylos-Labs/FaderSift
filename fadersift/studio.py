@@ -170,6 +170,24 @@ class Studio:
         self.project = secrets.token_hex(8)
         return self.state_json()
 
+    def mixer_preview(self, proposal_id: str, profile: str = "wing") -> dict:
+        """Dry-run OSC packet for an approved proposal. Never sends."""
+        from .osc import MixerLink, db_to_fader, encode, fader_address
+
+        state = _load(self.run_dir)
+        proposal = next((p for p in state["proposals"] if p["id"] == proposal_id), None)
+        if proposal is None:
+            raise StateError(f"unknown proposal: {proposal_id}")
+        if proposal["status"] != "approved":
+            raise StateError("only approved proposals can be previewed for a mixer")
+        channels = [c["id"] for c in state["channels"]]
+        channel = channels.index(proposal["channel"]) + 1
+        link = MixerLink(profile=profile, dry_run=True)
+        record = link.set_fader_db(channel, 0.0, proposal["proposed_delta_db"])
+        packet = encode(record["address"], db_to_fader(proposal["proposed_delta_db"], profile))
+        return {**record, "profile": profile, "packet_hex": packet.hex(),
+                "note": "dry-run only, nothing was sent to a mixer"}
+
     def export(self) -> dict:
         self.export_count += 1
         out = self.work_dir / f"export-{self.export_count}"
@@ -278,6 +296,8 @@ def make_handler(studio: Studio, token: str):
                     if body.get("aligned") is not True:
                         raise StateError("Confirm alignment first")
                     return self._send(200, studio.import_stems(body.get("files", [])))
+                elif parsed.path == "/api/mixer-preview":
+                    return self._send(200, studio.mixer_preview(body.get("id", ""), body.get("profile", "wing")))
                 elif parsed.path == "/api/export":
                     return self._send(200, studio.export())
                 else:
